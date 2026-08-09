@@ -47,4 +47,8 @@
     <!-- Tips & support -->
     <string name="witaqua_wiki_summary" translatable="false">WitAqua Wiki</string>
     <string name="witaqua_wiki_url">https://wiki.witaqua.org/</string>
+
+    <!-- Doze on charge -->
+    <string name="doze_on_charge_title">Always show when charging</string>
+    <string name="doze_on_charge_summary">Show time and info all the time when charging</string>
 </resources>
