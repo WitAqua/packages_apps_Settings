@@ -42,6 +42,11 @@ import com.android.settingslib.core.lifecycle.events.OnStart;
 import com.android.settingslib.core.lifecycle.events.OnStop;
 import com.android.settingslib.widget.CardPreference;
 
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import kotlin.Unit;
 
 public class DoubleTapPowerLockscreenTipPreferenceController extends BasePreferenceController
@@ -63,8 +68,17 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
     static final String WALLET_KEYGUARD_QUICK_AFFORDANCE_NAME = "Wallet";
     static final String SLOT_ID_COLUMN = "slot_id";
 
+    // Shared so a hung provider blocks at most one thread process-wide.
+    private static final ExecutorService QUERY_EXECUTOR =
+            Executors.newSingleThreadExecutor();
+
     @Nullable private CardPreference mPreference;
     private boolean mHasBeenDismissed = false;
+    @Nullable private String mShownTargetAction;
+
+    private final Executor mQueryExecutor;
+    private final Executor mResultExecutor;
+    private final AtomicBoolean mQueryInFlight = new AtomicBoolean(false);
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final ContentObserver mSettingsObserver =
@@ -83,7 +97,7 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
                             updateState(mPreference);
                         } else {
                             // If the gesture is disabled, hide tip
-                            mPreference.setVisible(false);
+                            hideTip(mPreference);
                         }
                     } else if (uri.equals(
                             DoubleTapPowerSettingsUtils
@@ -96,7 +110,18 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
     public DoubleTapPowerLockscreenTipPreferenceController(
             @NonNull Context context,
             @NonNull String preferenceKey) {
+        this(context, preferenceKey, QUERY_EXECUTOR, new Handler(Looper.getMainLooper())::post);
+    }
+
+    @VisibleForTesting
+    DoubleTapPowerLockscreenTipPreferenceController(
+            @NonNull Context context,
+            @NonNull String preferenceKey,
+            @NonNull Executor queryExecutor,
+            @NonNull Executor resultExecutor) {
         super(context, preferenceKey);
+        mQueryExecutor = queryExecutor;
+        mResultExecutor = resultExecutor;
     }
 
     @Override
@@ -129,35 +154,76 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
     public void displayPreference(@NonNull PreferenceScreen screen) {
         super.displayPreference(screen);
         mPreference = screen.findPreference(getPreferenceKey());
-        updatePreference();
+        updatePreference(null);
     }
 
     @Override
     public void updateState(@NonNull Preference preference) {
         super.updateState(preference);
 
+        // The tip only applies to the camera and wallet actions.
         if (!DoubleTapPowerSettingsUtils.isDoubleTapPowerButtonGestureEnabled(mContext)
+                || DoubleTapPowerSettingsUtils
+                        .isDoubleTapPowerButtonGestureForAppListLaunchEnabled(mContext)
                 || mHasBeenDismissed) {
-            preference.setVisible(false);
+            hideTip(preference);
             return;
         }
 
-        Pair<String, String> targetActionInLockscreenShortcutPair =
-                getTargetActionIfLockScreenShortcut(mContext);
-        if (targetActionInLockscreenShortcutPair == null) {
+        final String targetActionName = getCurrentTargetActionName(mContext);
+        if (!TextUtils.equals(targetActionName, mShownTargetAction)) {
             preference.setVisible(false);
+        }
+
+        // The provider can hang, so query off the main thread, once at a time.
+        if (!mQueryInFlight.compareAndSet(false, true)) {
             return;
         }
-        String targetActionInLockscreenShortcut = targetActionInLockscreenShortcutPair.first;
+        mQueryExecutor.execute(() -> {
+            final Pair<String, String> result =
+                    getTargetActionIfLockScreenShortcut(mContext, targetActionName);
+            mResultExecutor.execute(() -> {
+                mQueryInFlight.set(false);
+                applyQueryResult(preference, targetActionName, result);
+            });
+        });
+    }
+
+    private void applyQueryResult(
+            @NonNull Preference preference,
+            @NonNull String targetActionName,
+            @Nullable Pair<String, String> result) {
+        if (!DoubleTapPowerSettingsUtils.isDoubleTapPowerButtonGestureEnabled(mContext)
+                || DoubleTapPowerSettingsUtils
+                        .isDoubleTapPowerButtonGestureForAppListLaunchEnabled(mContext)
+                || mHasBeenDismissed) {
+            hideTip(preference);
+            return;
+        }
+        if (!TextUtils.equals(targetActionName, getCurrentTargetActionName(mContext))) {
+            // Action changed while querying; check again for the new one.
+            updateState(preference);
+            return;
+        }
+        if (result == null) {
+            hideTip(preference);
+            return;
+        }
         if (preference instanceof CardPreference) {
             Log.i(TAG, "Target action is also lockscreen shorcut. Showing suggestion card.");
             preference.setSummary(mContext.getString(
                             R.string.double_tap_power_lockscreen_shortcut_tip_description,
-                            targetActionInLockscreenShortcut
+                            result.first
                     ));
+            mShownTargetAction = result.first;
             preference.setVisible(true);
         }
-        updatePreference();
+        updatePreference(result);
+    }
+
+    private void hideTip(@NonNull Preference preference) {
+        mShownTargetAction = null;
+        preference.setVisible(false);
     }
 
     /**
@@ -167,14 +233,13 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
      */
     @VisibleForTesting
     public void onDismiss(@NonNull Preference preference) {
-        preference.setVisible(false);
+        hideTip(preference);
         mHasBeenDismissed = true;
     }
 
-    private void updatePreference() {
+    private void updatePreference(
+            @Nullable Pair<String, String> targetActionInLockscreenShortcutPair) {
         if (mPreference != null) {
-            Pair<String, String> targetActionInLockscreenShortcutPair =
-                    getTargetActionIfLockScreenShortcut(mContext);
             mPreference.setAdditionalAction(
                     com.android.settingslib.widget
                             .theme.R.drawable.settingslib_expressive_icon_close,
@@ -211,13 +276,16 @@ public class DoubleTapPowerLockscreenTipPreferenceController extends BasePrefere
         }
     }
 
-    @Nullable
-    private static Pair<String, String> getTargetActionIfLockScreenShortcut(
-            @NonNull Context context) {
-        String currentTargetActionName =
-                DoubleTapPowerSettingsUtils
+    @NonNull
+    private static String getCurrentTargetActionName(@NonNull Context context) {
+        return DoubleTapPowerSettingsUtils
                         .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(context)
                 ? CAMERA_KEYGUARD_QUICK_AFFORDANCE_NAME : WALLET_KEYGUARD_QUICK_AFFORDANCE_NAME;
+    }
+
+    @Nullable
+    private static Pair<String, String> getTargetActionIfLockScreenShortcut(
+            @NonNull Context context, @NonNull String currentTargetActionName) {
         Log.i(TAG, "Current target action name " + currentTargetActionName);
         try (Cursor cursor = context.getContentResolver().query(
                 KEYGUARD_QUICK_AFFORDANCE_SELECTIONS_URI,

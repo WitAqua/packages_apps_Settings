@@ -32,7 +32,6 @@ import com.android.settingslib.datastore.HandlerExecutor
 import com.android.settingslib.datastore.KeyedObserver
 import com.android.settingslib.metadata.METADATA_IN_UI
 import com.android.settingslib.metadata.PreferenceAvailabilityProvider
-import com.android.settingslib.metadata.preferencesapi.preconditions.PreconditionStability
 import com.android.settingslib.metadata.PreferenceLifecycleContext
 import com.android.settingslib.metadata.PreferenceLifecycleProvider
 import com.android.settingslib.metadata.PreferenceMetadata
@@ -41,6 +40,7 @@ import com.android.settingslib.metadata.PreferenceTitleProvider
 import com.android.settingslib.metadata.ProvidePreferenceScreen
 import com.android.settingslib.metadata.preferenceHierarchy
 import com.android.settingslib.metadata.preferencesapi.PreferencesApiScreen.Companion.APP_FUNCTION_UNCATEGORIZED
+import com.android.settingslib.metadata.preferencesapi.preconditions.PreconditionStability
 import kotlinx.coroutines.CoroutineScope
 
 // LINT.IfChange
@@ -82,8 +82,7 @@ open class DoubleTapPowerScreen(context: Context) :
 
     override fun fragmentClass(): Class<out Fragment>? = DoubleTapPowerSettings::class.java
 
-    override val availabilityDescription =
-        "The device must support the double tap power gesture."
+    override val availabilityDescription = "The device must support the double tap power gesture."
 
     override fun getAvailabilityStability() = PreconditionStability.UNSTABLE
 
@@ -114,13 +113,14 @@ open class DoubleTapPowerScreen(context: Context) :
             DoubleTapPowerSettingsUtils.isDoubleTapPowerButtonGestureEnabled(context) -> {
                 val onString: CharSequence = context.getText(R.string.gesture_setting_on)
                 val actionString: CharSequence =
-                    if (
+                    when {
                         DoubleTapPowerSettingsUtils
-                            .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(context)
-                    ) {
-                        context.getText(R.string.double_tap_power_camera_action_summary)
-                    } else {
-                        context.getText(R.string.double_tap_power_wallet_action_summary)
+                            .isDoubleTapPowerButtonGestureForCameraLaunchEnabled(context) ->
+                            context.getText(R.string.double_tap_power_camera_action_summary)
+                        DoubleTapPowerSettingsUtils
+                            .isDoubleTapPowerButtonGestureForAppListLaunchEnabled(context) ->
+                            context.getText(R.string.double_tap_power_app_list_action_summary)
+                        else -> context.getText(R.string.double_tap_power_wallet_action_summary)
                     }
                 context.getString(R.string.double_tap_power_summary, onString, actionString)
             }

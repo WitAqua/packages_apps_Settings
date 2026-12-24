@@ -44,6 +44,14 @@
             android:enabled="false"
             settings:keywords="@string/keywords_double_tap_power_wallet_action"
             settings:controller="com.android.settings.gestures.DoubleTapPowerForWalletPreferenceController"/>
+        <com.android.settingslib.widget.SelectorWithWidgetPreference
+            android:key="gesture_double_power_tap_app_list"
+            android:title="@string/double_tap_power_app_list_action_title"
+            settings:controller="com.android.settings.gestures.DoubleTapPowerForAppListPreferenceController"/>
+        <Preference
+            android:key="gesture_double_power_tap_app_list_apps"
+            android:title="@string/double_tap_power_app_list_apps_title"
+            settings:controller="com.android.settings.gestures.DoubleTapPowerAppListAppsPreferenceController"/>
     </PreferenceCategory>
     <com.android.settingslib.widget.CardPreference
         android:key="gesture_double_tap_power_lockscreen_shortcut_tip"

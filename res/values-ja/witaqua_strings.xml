@@ -23,4 +23,12 @@
 
     <!-- Tips & support -->
     <string name="witaqua_wiki_url">https://wiki.witaqua.org/ja/</string>
+    <!-- Double tap power app list -->
+    <string name="double_tap_power_app_list_action_title">アプリ一覧を表示</string>
+    <string name="double_tap_power_app_list_action_summary">アプリ一覧を表示</string>
+    <string name="double_tap_power_app_list_apps_title">表示するアプリ</string>
+    <string name="double_tap_power_app_list_apps_summary_none">アプリが選択されていません</string>
+    <string name="double_tap_power_app_list_apps_summary_count">%1$d個のアプリを選択中</string>
+    <string name="double_tap_power_app_list_max_apps">選択できるのは最大%1$d個までです</string>
+    <string name="double_tap_power_app_list_search_hint">アプリを検索</string>
 </resources>
