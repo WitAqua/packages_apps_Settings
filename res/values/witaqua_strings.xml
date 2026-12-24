@@ -52,4 +52,12 @@
     <string name="doze_on_charge_title">Always show when charging</string>
     <string name="doze_on_charge_summary">Show time and info all the time when charging</string>
     <string name="doze_on_charge_category">Charging options</string>
+    <!-- Double tap power app list -->
+    <string name="double_tap_power_app_list_action_title">Show app list</string>
+    <string name="double_tap_power_app_list_action_summary">Show app list</string>
+    <string name="double_tap_power_app_list_apps_title">Apps to show</string>
+    <string name="double_tap_power_app_list_apps_summary_none">No apps selected</string>
+    <string name="double_tap_power_app_list_apps_summary_count">%1$d apps selected</string>
+    <string name="double_tap_power_app_list_max_apps">You can select up to %1$d apps</string>
+    <string name="double_tap_power_app_list_search_hint">Search apps</string>
 </resources>

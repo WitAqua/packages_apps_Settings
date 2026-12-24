@@ -19,7 +19,6 @@ package com.android.settings.gestures
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
 import android.provider.Settings
 import android.service.quickaccesswallet.Flags.launchWalletOptionOnPowerDoubleTap
-import android.service.quickaccesswallet.QuickAccessWalletClient
 import com.android.settings.R
 import com.android.settings.flags.Flags
 import com.android.settingslib.metadata.ProvidePreferenceScreen
@@ -31,7 +30,6 @@ import com.android.settingslib.metadata.preferencesapi.preconditions.Custom
 import com.android.settingslib.metadata.preferencesapi.preconditions.HardwareUnsupported
 import com.android.settingslib.metadata.preferencesapi.preconditions.PreconditionStability
 import com.android.settingslib.metadata.preferencesapi.types.CustomEnum
-import com.android.settingslib.metadata.preferencesapi.types.EType
 import com.android.settingslib.metadata.preferencesapi.types.EnumApiWithRes
 
 // LINT.IfChange
@@ -82,10 +80,10 @@ class DoubleTapPowerApiFirstScreen :
                                     .config_doubleTapPowerGestureMultiTargetDefaultAction
                             ),
                         )
-                    if (launchApp == CAMERA_LAUNCH_VALUE) {
-                        PowerButtonLaunchApp.CAMERA
-                    } else {
-                        PowerButtonLaunchApp.WALLET
+                    when (launchApp) {
+                        CAMERA_LAUNCH_VALUE -> PowerButtonLaunchApp.CAMERA
+                        APP_LIST_LAUNCH_VALUE -> PowerButtonLaunchApp.APP_LIST
+                        else -> PowerButtonLaunchApp.WALLET
                     }
                 }
             }
@@ -94,31 +92,21 @@ class DoubleTapPowerApiFirstScreen :
                 preconditions(R.string.gesture_double_power_tap_app_set_preconditions) {
                     val isDoubleTapPowerButtonGestureEnabled =
                         DoubleTapPowerSettingsUtils.isDoubleTapPowerButtonGestureEnabled(context)
-                    val isWalletServiceAvailable =
-                        QuickAccessWalletClient.create(context).isWalletServiceAvailable
-                    if (isDoubleTapPowerButtonGestureEnabled && isWalletServiceAvailable) {
+                    if (isDoubleTapPowerButtonGestureEnabled) {
                         Allowed
                     } else {
-                        if (!isDoubleTapPowerButtonGestureEnabled) {
-                            Custom(
-                                R.string.gesture_double_power_tap_app_set_gesture_disabled,
-                                stability = PreconditionStability.UNSTABLE,
-                            )
-                        } else {
-                            Custom(
-                                R.string
-                                    .gesture_double_power_tap_app_set_wallet_service_not_available,
-                                stability = PreconditionStability.UNSTABLE,
-                            )
-                        }
+                        Custom(
+                            R.string.gesture_double_power_tap_app_set_gesture_disabled,
+                            stability = PreconditionStability.UNSTABLE,
+                        )
                     }
                 }
                 execute { value ->
                     val launchApp =
-                        if (value == PowerButtonLaunchApp.CAMERA) {
-                            CAMERA_LAUNCH_VALUE
-                        } else {
-                            WALLET_LAUNCH_VALUE
+                        when (value) {
+                            PowerButtonLaunchApp.CAMERA -> CAMERA_LAUNCH_VALUE
+                            PowerButtonLaunchApp.APP_LIST -> APP_LIST_LAUNCH_VALUE
+                            PowerButtonLaunchApp.WALLET -> WALLET_LAUNCH_VALUE
                         }
                     Settings.Secure.putInt(
                         context.contentResolver,
@@ -136,6 +124,7 @@ class DoubleTapPowerApiFirstScreen :
 
         internal const val CAMERA_LAUNCH_VALUE = 0
         internal const val WALLET_LAUNCH_VALUE = 1
+        internal const val APP_LIST_LAUNCH_VALUE = 2
     }
 }
 
@@ -155,5 +144,9 @@ internal enum class PowerButtonLaunchApp(override val asApiValue: Int, override 
     WALLET(
         DoubleTapPowerApiFirstScreen.WALLET_LAUNCH_VALUE,
         R.string.double_tap_power_wallet_action_title,
+    ),
+    APP_LIST(
+        DoubleTapPowerApiFirstScreen.APP_LIST_LAUNCH_VALUE,
+        R.string.double_tap_power_app_list_action_title,
     ),
 }

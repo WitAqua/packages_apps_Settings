@@ -66,7 +66,8 @@ public class DoubleTapPowerLockscreenTipPreferenceControllerTest {
         mContentResolver = mock(ContentResolver.class);
         when(mContext.getContentResolver()).thenReturn(mContentResolver);
 
-        mController = new DoubleTapPowerLockscreenTipPreferenceController(mContext, KEY);
+        mController = new DoubleTapPowerLockscreenTipPreferenceController(
+                mContext, KEY, Runnable::run, Runnable::run);
         mPreference = new CardPreference(mContext);
     }
 
